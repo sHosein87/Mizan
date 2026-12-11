@@ -34,7 +34,7 @@ ul{list-style:none}
 .page-head{display:flex;justify-content:space-between;align-items:center;padding:6px 2px 14px}
 .page-head p{color:var(--muted);font-size:.82rem}
 
-#nav{position:fixed;inset:auto 0 0 0;height:calc(var(--nav-h) + var(--safe));padding-bottom:var(--safe);display:grid;grid-template-columns:repeat(4,1fr);background:rgba(8,12,23,.97);border-top:1px solid var(--line);z-index:20}
+#nav{position:fixed;inset:auto 0 0 0;height:calc(var(--nav-h) + var(--safe));padding-bottom:var(--safe);display:grid;grid-template-columns:repeat(5,1fr);background:rgba(8,12,23,.97);border-top:1px solid var(--line);z-index:20}
 #nav .brand{display:none}
 #nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.72rem;color:var(--muted)}
 #nav button.on{color:var(--cyan)}
@@ -180,6 +180,35 @@ details summary{cursor:pointer;font-size:.85rem;min-height:28px}
 .datav .card .btn.wide{margin-top:10px}
 .filebtn{position:relative;overflow:hidden}
 .filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+
+/* ---- dhikr counter ---- */
+.tasbih{max-width:520px;margin:0 auto;display:flex;flex-direction:column;align-items:stretch}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 10px}
+.chips button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line2);color:var(--muted);font-size:.85rem;white-space:nowrap}
+.chips button.on{background:var(--surface2);border-color:var(--cyan);color:var(--text);font-weight:700}
+.dial{position:relative;display:block;width:min(78vw,320px,46vh);aspect-ratio:1;margin:6px auto 10px;flex:none;border-radius:50%;background:radial-gradient(circle,var(--surface2) 0 62%,var(--surface) 63%);user-select:none;-webkit-user-select:none;container-type:inline-size}
+.dial:active{background:radial-gradient(circle,#18264a 0 62%,var(--surface) 63%)}
+.dial svg{position:absolute;inset:0;width:100%;height:100%}
+.dial circle{fill:none;stroke-width:9}.dial .track{stroke:var(--track)}
+.dial .fill{stroke:var(--cyan);stroke-linecap:round;transition:stroke-dashoffset .18s}
+.dial-text{position:absolute;inset:12%;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.35;text-align:center}
+.dial em{font-style:normal;font-size:7cqw;color:var(--cyan);font-weight:700;overflow-wrap:anywhere}
+.dial strong{font-size:min(26cqw,calc(110cqw / var(--len,1)));font-weight:800}
+.dial small{font-size:4.6cqw;color:var(--muted)}
+.t-foot{text-align:center;color:var(--muted);font-size:.82rem}
+.t-bar{height:7px;border-radius:4px;background:var(--track);overflow:hidden;margin:8px 0 0}
+.t-bar i{display:block;height:100%;background:linear-gradient(to left,var(--blue),var(--cyan));transition:width .18s}
+.rounds{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin-top:12px;font-size:.78rem;color:var(--muted)}
+.rounds button{min-width:44px;min-height:34px;padding:0 8px;border-radius:10px;border:1px solid var(--line);color:var(--muted)}
+.rounds button.on{border-color:var(--cyan);color:var(--text)}
+.t-actions{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:8px;margin-top:14px}
+.overlay.full{background:#000;align-items:stretch}
+.overlay.full .sheet{max-width:none;max-height:none;height:100%;border:0;border-radius:0;background:#000;animation:none}
+.overlay.full .sheet header{border:0;opacity:.55}
+.overlay.full .sheet-body{flex:1;display:flex;padding:0}
+.focus-pad{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.focus-pad .dial{width:min(86vw,380px,58vh);background:transparent}
+.focus-pad .btn{margin-top:18px;min-width:140px}
 
 /* ---- overlays ---- */
 .overlay{position:fixed;inset:0;background:rgba(1,3,8,.72);z-index:40;display:flex;align-items:flex-end;justify-content:center}
@@ -686,6 +715,8 @@ M.fmtDuration = min => {
     if (!ok || !Object.entries(d.days).every(([k, v]) => isDate(k) && v && typeof v.e === 'object' && v.e))
       throw new Error('ساختار فایل پشتیبان آسیب دیده است.');
     c.settings = { ...M.defaultConfig().settings, ...c.settings };
+    if (c.sequences && !(Array.isArray(c.sequences) && c.sequences.every(q => safeId(q.id) && Array.isArray(q.steps) && q.steps.length &&
+      q.steps.every(x => typeof x.text === 'string' && x.count >= 1)))) delete c.sequences;
     if (!isDate(c.createdAt)) c.createdAt = M.today();
     M.upgrade(c, d.days);
     M.migrate(c);
@@ -878,6 +909,7 @@ M.fmtDuration = min => {
 /* MIZAN — shared UI: icons, bottom sheets / dialogs (Android back closes them), toast, downloads */
 (() => {
   const P = {
+    beads: '<circle cx="12" cy="4.5" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="18" cy="15" r="2"/><circle cx="12" cy="18.5" r="2"/><circle cx="6" cy="15" r="2"/><circle cx="6" cy="8" r="2"/>',
     today: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/>',
     chart: '<path d="M4 20h16M7 20v-7M12 20V5M17 20v-10"/>',
     manage: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
@@ -902,7 +934,7 @@ M.fmtDuration = min => {
   /** Opens a bottom sheet. `bind(root, close)` wires events; returns close(). */
   M.sheet = (title, html, bind, opt = {}) => {
     const wrap = document.createElement('div');
-    wrap.className = 'overlay' + (opt.dialog ? ' dialog' : '');
+    wrap.className = 'overlay' + (opt.dialog ? ' dialog' : '') + (opt.full ? ' full' : '');
     wrap.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${M.esc(title)}">
       <header><h2>${M.esc(title)}</h2><button class="icon-btn" data-close aria-label="بستن">${M.icon('x')}</button></header>
       <div class="sheet-body">${html}</div></div>`;
@@ -1197,7 +1229,7 @@ M.fmtDuration = min => {
     M.sheet(item.name, `<form class="form">
         <label class="field"><span>یادداشت برای ${M.fmtDate(date)}</span><textarea class="input" name="n" rows="3" placeholder="اختیاری">${E(M.entry(date, id)?.n || '')}</textarea></label>
         <button class="btn primary">ذخیره یادداشت</button></form>
-      <div class="actions row"><button class="btn" data-x="clear">پاک کردن ثبت این روز</button><button class="btn" data-x="edit">${M.icon('edit')} ویرایش فعالیت</button></div>
+      <div class="actions row"><button class="btn" data-x="clear">پاک کردن ثبت این روز</button>${item.type === 'counter' ? '<button class="btn" data-x="tasbih">ذکرشمار</button>' : ''}<button class="btn" data-x="edit">${M.icon('edit')} ویرایش فعالیت</button></div>
       <h3 class="sub">۱۴ روز اخیر</h3>${history ? `<ul class="history">${history}</ul>` : '<p class="hint">در این بازه چیزی ثبت نشده است.</p>'}`,
       (root, close) => {
         root.querySelector('form').onsubmit = e => {
@@ -1206,6 +1238,7 @@ M.fmtDuration = min => {
           close(); refresh(id);
         };
         root.querySelector('[data-x="clear"]').onclick = () => { close(); set(id, undefined); };
+        root.querySelector('[data-x="tasbih"]')?.addEventListener('click', () => { close(); M.openTasbih(id); });
         root.querySelector('[data-x="edit"]').onclick = () => { close(); M.editItem(id); };
       });
   }
@@ -1776,10 +1809,325 @@ M.fmtDuration = min => {
     }
   };
 })();
+/* MIZAN — dhikr counter. Every counter activity is a dhikr, so counts flow into the day and reports.
+ * Sequences (e.g. Tasbih of Fatima) are user-defined steps. */
+(() => {
+  const E = M.esc;
+  const PROGRESS = 'mizan-tasbih-seq';
+  const DEFAULT_SEQUENCES = [{ id: 'seq_zahra', name: 'تسبیحات حضرت زهرا', itemId: '', steps: [
+    { text: 'الله‌اکبر', count: 34 }, { text: 'الحمدلله', count: 33 }, { text: 'سبحان‌الله', count: 33 }] }];
+
+  const cfg = () => M.state.config;
+  const prefs = () => {
+    const saved = { ...cfg().settings.tasbih };
+    if (!saved.ver) delete saved.sound; // sound became on by default
+    return { selected: '', vibrate: true, sound: true, soon: true, awake: true, ...saved };
+  };
+  const setPref = (k, v) => { cfg().settings.tasbih = { ...prefs(), ver: 2, [k]: v }; M.saveConfig(); };
+  const sequences = () => cfg().sequences || DEFAULT_SEQUENCES;
+  const saveSequences = list => { cfg().sequences = list; M.saveConfig(); };
+  const counters = () => M.liveCategories().flatMap(c => cfg().items.filter(i => i.catId === c.id && i.type === 'counter' && !i.archivedAt));
+
+  /** The selected dhikr: { item } or { seq } or null. */
+  function current() {
+    const id = prefs().selected;
+    const seq = sequences().find(s => s.id === id);
+    if (seq) return { id: seq.id, seq };
+    const list = counters();
+    const item = list.find(i => i.id === id) || list.find(i => i.id === 'h_salawat') || list[0];
+    if (item) return { id: item.id, item };
+    return sequences()[0] ? { id: sequences()[0].id, seq: sequences()[0] } : null;
+  }
+  const roundOf = item => item.round ?? (item.target >= 100 ? 100 : item.target || 33);
+  /** Progress announcement interval (0 = off). */
+  const markOf = item => item.mark ?? (item.target && item.target <= 100 ? 0 : roundOf(item) >= 100 ? 500 : 100);
+
+  function seqProgress(seq) {
+    let all = {};
+    try { all = JSON.parse(localStorage.getItem(PROGRESS) || '{}'); } catch {}
+    const p = all[seq.id];
+    const fresh = { date: M.todayKey(), step: 0, n: 0, done: 0 };
+    return p && p.date === fresh.date && p.step < seq.steps.length ? p : fresh;
+  }
+  const memory = {};
+  const readSeq = seq => memory[seq.id]?.date === M.todayKey() ? memory[seq.id] : seqProgress(seq);
+  function writeSeq(seq, p) {
+    memory[seq.id] = p;
+    try {
+      const all = JSON.parse(localStorage.getItem(PROGRESS) || '{}');
+      all[seq.id] = p;
+      localStorage.setItem(PROGRESS, JSON.stringify(all));
+    } catch {}
+  }
+
+  /* ---------- feedback ---------- */
+  const TAP = 0, SOON = 1, END = 2, MARK = 3, GOAL = 4, UNDO = 5;
+  /* Each signal: vibration pattern and notes [frequency, start, length] in seconds. */
+  const SIGNALS = [
+    { buzz: [18], notes: [[620, 0, .05]] },
+    { buzz: [35, 40, 35], wave: 'triangle', notes: [[440, 0, .07], [440, .1, .07]] },
+    { buzz: [70, 60, 70], notes: [[880, 0, .18]] },
+    { buzz: [40, 40, 40, 40, 160], notes: [[660, 0, .12], [990, .13, .12], [1320, .26, .3]] },
+    { buzz: [220, 90, 220, 90, 220], notes: [[1180, 0, .25], [880, .27, .2], [1180, .5, .5]] },
+    { buzz: [180], wave: 'square', notes: [[300, 0, .14], [180, .16, .26]] } // one taken back: low, falling
+  ];
+  let audio = null;
+  function feedback(level) {
+    const p = prefs(), signal = SIGNALS[level];
+    if (p.vibrate) navigator.vibrate?.(signal.buzz);
+    if (!p.sound) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      signal.notes.forEach(([freq, at, length]) => {
+        const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+        o.type = signal.wave || 'sine';
+        o.frequency.value = freq;
+        g.gain.setValueAtTime(.14, t);
+        g.gain.exponentialRampToValueAtTime(.001, t + length);
+        o.connect(g).connect(audio.destination);
+        o.start(t); o.stop(t + length);
+      });
+    } catch {}
+  }
+  /** True on the two counts just before a multiple of `every`. */
+  const nearly = (n, every) => every > 2 && every - (n % every) <= 2 && n % every !== 0;
+
+  let lock = null;
+  async function keepAwake() {
+    if (!prefs().awake || M.view !== 'tasbih' || document.hidden || lock || !navigator.wakeLock) return;
+    try {
+      lock = await navigator.wakeLock.request('screen');
+      lock.addEventListener('release', () => { lock = null; });
+    } catch {}
+  }
+  M.tasbihLeave = () => { lock?.release().catch(() => {}); lock = null; };
+  document.addEventListener('visibilitychange', keepAwake);
+
+  /* ---------- model of what the dial shows ---------- */
+  function model(c) {
+    if (c.seq) {
+      const p = readSeq(c.seq), step = c.seq.steps[p.step];
+      return { title: step.text, big: p.n, ratio: p.n / step.count,
+        sub: `از ${M.fa(step.count)}`,
+        foot: `مرحلهٔ ${M.fa(p.step + 1)} از ${M.fa(c.seq.steps.length)} · امروز ${M.fa(p.done)} دور کامل`,
+        total: null };
+    }
+    const v = M.value(M.todayKey(), c.item.id) || 0;
+    const round = roundOf(c.item);
+    const inRound = round ? (v && v % round === 0 ? round : v % round) : 0;
+    const target = c.item.target;
+    return { title: c.item.name, big: v, ratio: round ? inRound / round : (target ? Math.min(v / target, 1) : 0),
+      sub: round ? `دور ${M.fa(Math.floor(v / round))} · ${M.fa(inRound)} از ${M.fa(round)}` : (c.item.unit || ''),
+      foot: target ? `${v >= target ? 'هدف امروز کامل شد' : `مانده تا هدف: ${M.num(target - v)}`} · ${M.pct(Math.min(v / target, 1))}` : 'بدون هدف روزانه',
+      total: target ? Math.min(v / target, 1) : null };
+  }
+
+  const R = 90, C = 2 * Math.PI * R;
+  const dial = (m, cls) => `<button type="button" class="dial ${cls || ''}" data-t="tap" aria-label="شمارش ${E(m.title)}">
+    <svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="${R}" class="track"/>
+      <circle cx="100" cy="100" r="${R}" class="fill" transform="rotate(-90 100 100)" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - m.ratio)}"/></svg>
+    <span class="dial-text"><em>${E(m.title)}</em><strong style="--len:${String(m.big).length}">${M.fa(m.big)}</strong><small>${E(m.sub)}</small></span></button>`;
+
+  function paint() {
+    const c = current();
+    if (!c) return;
+    const m = model(c);
+    M.$$('.dial').forEach(el => {
+      M.$('em', el).textContent = m.title;
+      const big = M.$('strong', el);
+      big.textContent = M.fa(m.big);
+      big.style.setProperty('--len', String(m.big).length);
+      M.$('small', el).textContent = m.sub;
+      M.$('.fill', el).style.strokeDashoffset = C * (1 - m.ratio);
+    });
+    M.$$('.t-foot').forEach(el => { el.textContent = m.foot; });
+    const bar = M.$('.t-bar i');
+    if (bar) bar.style.width = (m.total || 0) * 100 + '%';
+  }
+
+  function count(dir) {
+    const c = current();
+    if (!c) return;
+    const today = M.todayKey();
+    let level = TAP;
+    if (c.seq) {
+      const p = { ...readSeq(c.seq) };
+      if (dir < 0) {
+        if (p.n > 0) p.n--;
+        else if (p.step > 0) { p.step--; p.n = c.seq.steps[p.step].count - 1; }
+        else return;
+      } else if (++p.n >= c.seq.steps[p.step].count) {
+        level = END; p.n = 0; p.step++;
+        if (p.step >= c.seq.steps.length) {
+          level = GOAL; p.step = 0; p.done++;
+          const linked = M.item(c.seq.itemId);
+          if (linked?.type === 'counter' && !linked.archivedAt) M.setValue(today, linked.id, (M.value(today, linked.id) || 0) + 1);
+          M.toast(`${c.seq.name} کامل شد.`);
+        }
+      } else {
+        const left = c.seq.steps[p.step].count - p.n;
+        if (prefs().soon && left <= 2 && c.seq.steps[p.step].count > 2) level = SOON;
+      }
+      writeSeq(c.seq, p);
+    } else {
+      const v = M.value(today, c.item.id);
+      if (dir < 0 && !v) return;
+      const next = Math.max(0, (v || 0) + dir);
+      M.setValue(today, c.item.id, next);
+      const round = roundOf(c.item), mark = markOf(c.item), target = c.item.target;
+      if (dir > 0) {
+        // the most important event wins: goal, then progress mark, then end of round, then early warning
+        if (target && next >= target && next - dir < target) { level = GOAL; M.toast('هدف امروز کامل شد.'); }
+        // at a shared boundary the rarer signal wins; equal intervals sound as end of round
+        else if (mark && next % mark === 0 && (!round || next % round !== 0 || mark > round)) level = MARK;
+        else if (round && next % round === 0) level = END;
+        else if (prefs().soon && (nearly(next, round) || nearly(next, mark) || (target > 2 && target - next > 0 && target - next <= 2))) level = SOON;
+      }
+    }
+    if (dir > 0) {
+      const mark = c.item && markOf(c.item), v = c.item && M.value(today, c.item.id);
+      if (mark && v % mark === 0 && level !== GOAL) M.toast(`تا اینجا ${M.num(v)}${c.item.target > v ? ` · ${M.num(c.item.target - v)} مانده` : ''}`);
+      feedback(level);
+    } else {
+      feedback(UNDO);
+      M.toast('یکی کم شد');
+    }
+    paint();
+  }
+
+  /* ---------- view ---------- */
+  M.renderTasbih = root => {
+    const c = current();
+    const chips = [...counters().map(i => [i.id, i.name]), ...sequences().map(s => [s.id, s.name])];
+    const head = `<header class="page-head"><div><h1>ذکرشمار</h1><p>${M.fmtDate(M.todayKey(), { weekday: true })}</p></div>
+      <button class="icon-btn" data-t="settings" aria-label="تنظیمات ذکرشمار">${M.icon('manage')}</button></header>`;
+    if (!c) {
+      root.innerHTML = `<div class="tasbih">${head}<div class="empty"><h3>ذکری تعریف نشده</h3><p>در «مدیریت» یک فعالیت از نوع شمارنده بسازید.</p><button class="btn primary" data-go="manage">رفتن به مدیریت</button></div></div>`;
+      return;
+    }
+    const m = model(c);
+    const round = c.item ? roundOf(c.item) : null;
+    root.innerHTML = `<div class="tasbih">${head}
+      <div class="chips" role="tablist">${chips.map(([id, name]) => `<button role="tab" data-t="pick" data-id="${id}" class="${id === c.id ? 'on' : ''}" aria-selected="${id === c.id}">${E(name)}</button>`).join('')}</div>
+      ${dial(m)}
+      <p class="t-foot">${E(m.foot)}</p>
+      ${m.total != null ? `<div class="t-bar"><i style="width:${m.total * 100}%"></i></div>` : ''}
+      ${c.item ? `<div class="rounds"><span>هر دور</span>${[...new Set([14, 33, 100, 1000, round || 0, 0])].sort((a, b) => (a || 1e9) - (b || 1e9)).map(n =>
+        `<button data-t="round" data-n="${n}" class="${n === round ? 'on' : ''}">${n ? M.fa(n) : 'بدون دور'}</button>`).join('')}</div>
+      <div class="rounds"><span>اعلام پیشرفت هر</span>${[...new Set([100, 500, 1000, markOf(c.item) || 100])].sort((a, b) => a - b).map(n =>
+        `<button data-t="mark" data-n="${n}" class="${n === markOf(c.item) ? 'on' : ''}">${M.fa(n)}</button>`).join('')}
+        <button data-t="mark-custom">دلخواه</button><button data-t="mark" data-n="0" class="${markOf(c.item) ? '' : 'on'}">خاموش</button></div>` : ''}
+      <div class="t-actions">
+        <button class="btn" data-t="undo">${M.icon('minus')} یکی کم</button>
+        <button class="btn primary" data-t="focus">حالت تمرکز</button>
+        <button class="btn" data-t="${c.seq ? 'restart' : 'manual'}">${c.seq ? 'از اول' : 'ثبت دستی'}</button></div></div>`;
+    M.$('.chips .on', root)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    keepAwake();
+  };
+
+  function openFocus() {
+    const m = model(current());
+    M.sheet('حالت تمرکز', `<div class="focus-pad" data-t="tap">${dial(m)}<p class="t-foot">${E(m.foot)}</p>
+      <p class="hint">هر جای صفحه را لمس کنید</p><button type="button" class="btn ghost" data-t="undo">یکی کم</button></div>`,
+      root => root.addEventListener('click', e => count(e.target.closest('[data-t="undo"]') ? -1 : 1)),
+      { full: true, onClose: () => M.view === 'tasbih' && M.render() });
+  }
+
+  function editSequence(seq) {
+    const list = counters();
+    M.sheet(seq ? 'ویرایش دنباله' : 'دنبالهٔ جدید', `<form class="form">
+      <label class="field"><span>نام</span><input class="input" name="name" maxlength="60" value="${E(seq?.name || '')}"></label>
+      <label class="field"><span>مراحل: هر خط «ذکر | تعداد»</span><textarea class="input" name="steps" rows="5">${E((seq?.steps || []).map(s => `${s.text} | ${s.count}`).join('\n'))}</textarea></label>
+      <label class="field"><span>پس از تکمیل، یک واحد اضافه شود به</span><select class="input" name="linked"><option value="">هیچ‌کدام</option>${list.map(i => `<option value="${i.id}" ${seq?.itemId === i.id ? 'selected' : ''}>${E(i.name)}</option>`).join('')}</select></label>
+      <button class="btn primary">ذخیره</button>${seq ? '<button type="button" class="btn danger" data-del>حذف دنباله</button>' : ''}</form>`, (root, close) => {
+      const form = root.firstElementChild;
+      form.addEventListener('submit', e => {
+        e.preventDefault();
+        const name = form.elements.name.value.trim();
+        const steps = form.elements.steps.value.split('\n').map(line => {
+          const [text, n] = line.split('|');
+          return { text: (text || '').trim(), count: Math.floor(M.parseNum(n || '') || 0) };
+        }).filter(s => s.text || s.count);
+        if (!name) return M.toast('نام دنباله را بنویسید.');
+        if (!steps.length || steps.some(s => !s.text || s.count < 1)) return M.toast('هر خط باید «ذکر | تعداد» باشد.');
+        const next = { id: seq?.id || M.uid('seq'), name, steps, itemId: form.elements.linked.value };
+        saveSequences(seq ? sequences().map(s => s.id === seq.id ? next : s) : [...sequences(), next]);
+        if (seq) writeSeq(next, { date: M.todayKey(), step: 0, n: 0, done: readSeq(seq).done });
+        setPref('selected', next.id);
+        close(); M.render();
+      });
+      form.querySelector('[data-del]')?.addEventListener('click', async () => {
+        if (!await M.confirm('حذف دنباله', `«${seq.name}» حذف شود؟`)) return;
+        saveSequences(sequences().filter(s => s.id !== seq.id));
+        close(); M.render();
+      });
+    });
+  }
+
+  function openSettings() {
+    const p = prefs();
+    const toggle = (k, label) => `<label class="check"><input type="checkbox" data-p="${k}" ${p[k] ? 'checked' : ''}> ${label}</label>`;
+    M.sheet('تنظیمات ذکرشمار', `${toggle('vibrate', 'لرزش با هر ذکر')}${toggle('sound', 'صدای کوتاه')}${toggle('soon', 'هشدار دو ذکر مانده به پایان')}
+      <div class="rounds"><span>شنیدن:</span>${['عادی', 'نزدیک پایان', 'پایان دور', 'اعلام پیشرفت', 'هدف', 'یکی کم'].map((n, i) => `<button type="button" data-play="${i}">${n}</button>`).join('')}</div>${toggle('awake', 'صفحه هنگام ذکر خاموش نشود')}
+      <h3 class="sub">دنباله‌ها</h3>${sequences().map(s => `<button class="btn wide" data-seq="${s.id}">${M.icon('edit')} ${E(s.name)}</button>`).join('')}
+      <button class="btn ghost wide" data-seq="">${M.icon('plus')} دنبالهٔ جدید</button>
+      <p class="hint">برای ذکر جدیدِ ساده، در «مدیریت» یک فعالیت از نوع «شمارنده» بسازید.</p>`, (root, close) => {
+      root.addEventListener('change', e => { if (e.target.dataset.p) { setPref(e.target.dataset.p, e.target.checked); M.tasbihLeave(); keepAwake(); } });
+      root.addEventListener('click', e => {
+        const play = e.target.closest('[data-play]');
+        if (play) return feedback(Number(play.dataset.play));
+        const b = e.target.closest('[data-seq]');
+        if (!b) return;
+        close();
+        editSequence(sequences().find(s => s.id === b.dataset.seq));
+      });
+    });
+  }
+
+  M.openTasbih = id => { setPref('selected', id); M.go('tasbih'); };
+
+  M.tasbihEvents = {
+    click(e) {
+      const b = e.target.closest('[data-t]');
+      if (!b) return;
+      const act = b.dataset.t;
+      if (act === 'tap') count(1);
+      else if (act === 'undo') count(-1);
+      else if (act === 'pick') { setPref('selected', b.dataset.id); M.render(); }
+      else if (act === 'round') { current().item.round = Number(b.dataset.n); M.saveConfig(); M.render(); }
+      else if (act === 'mark') { current().item.mark = Number(b.dataset.n); M.saveConfig(); M.render(); }
+      else if (act === 'mark-custom') {
+        const { item } = current();
+        M.prompt('اعلام پیشرفت هر چند تا؟', markOf(item) ? M.fa(markOf(item)) : '', text => {
+          const n = M.parseNum(text);
+          if (n == null || !Number.isInteger(n) || n < 1) return M.toast('یک عدد صحیح بنویسید.');
+          item.mark = n; M.saveConfig(); M.render();
+        });
+      }
+      else if (act === 'focus') openFocus();
+      else if (act === 'settings') openSettings();
+      else if (act === 'restart') {
+        const { seq } = current();
+        writeSeq(seq, { ...readSeq(seq), step: 0, n: 0 });
+        paint();
+      } else if (act === 'manual') {
+        const { item } = current(), today = M.todayKey();
+        M.prompt(`جمع امروزِ ${item.name}`, String(M.value(today, item.id) ?? ''), text => {
+          const n = M.parseNum(text);
+          if (n == null) return M.toast('عدد معتبر بنویسید.');
+          M.setValue(today, item.id, n);
+          M.render();
+        });
+      }
+    }
+  };
+})();
 /* MIZAN — bootstrap and routing */
 (() => {
   const VIEWS = {
     today: { label: 'امروز', icon: 'today', render: 'renderDay', events: 'dayEvents' },
+    tasbih: { label: 'ذکرشمار', icon: 'beads', render: 'renderTasbih', events: 'tasbihEvents' },
     reports: { label: 'گزارش‌ها', icon: 'chart', render: 'renderReports', events: 'reportEvents' },
     manage: { label: 'مدیریت', icon: 'manage', render: 'renderManage', events: 'manageEvents' },
     data: { label: 'داده‌ها', icon: 'data', render: 'renderData', events: 'dataEvents' }
@@ -1794,7 +2142,7 @@ M.fmtDuration = min => {
       b.setAttribute('aria-current', on ? 'page' : 'false');
     });
   };
-  M.go = view => { M.view = view; M.render(); scrollTo(0, 0); };
+  M.go = view => { M.view = view; if (view !== 'tasbih') M.tasbihLeave(); M.render(); scrollTo(0, 0); };
 
   async function start() {
     await M.load();
