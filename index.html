@@ -2177,7 +2177,7 @@ M.fmtDuration = min => {
 
   /* ---------- network ---------- */
   async function api(server, path, { method = 'GET', body, auth } = {}) {
-    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 30000); // a sleeping server needs a moment
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 45000); // a sleeping server needs a moment
     try {
       const res = await fetch(server + path, { method, signal: ctl.signal, body: body ? JSON.stringify(body) : undefined,
         headers: { 'content-type': 'application/json', ...(auth ? { 'x-member': auth.id, 'x-token': auth.token } : {}) } });
@@ -2186,8 +2186,19 @@ M.fmtDuration = min => {
       return json;
     } catch (e) {
       if (e.status) throw e;
-      throw new Error('اتصال به سرور برقرار نشد. اینترنت یا آدرس سرور را بررسی کنید.');
+      let host = server;
+      try { host = new URL(server).host; } catch {}
+      throw new Error(`اتصال به ${host} برقرار نشد. ممکن است سرور در حال بیدار شدن باشد؛ یک دقیقه بعد دوباره امتحان کنید. اگر ادامه داشت، آدرس سرور و اینترنت را بررسی کنید.`);
     } finally { clearTimeout(timer); }
+  }
+  /** A free server sleeps when idle; ping it until it answers (up to ~1.5 minutes). */
+  async function wake(server, say) {
+    for (let i = 0; i < 4; i++) {
+      say?.(i ? 'سرور در حال بیدار شدن است… (تلاش ' + M.fa(i + 1) + ' از ۴)' : 'در حال اتصال به سرور…');
+      try { await api(server, '/api/health'); return true; } catch (e) { if (e.status) return true; }
+      await new Promise(r => setTimeout(r, 4000));
+    }
+    return false;
   }
   const normServer = s => {
     let t = String(s).trim().replace(/\/+$/, '');
@@ -2250,6 +2261,7 @@ M.fmtDuration = min => {
     G.busy = true; G.error = '';
     if (M.view === 'group') M.render();
     try {
+      if (G.error) await wake(me.server);
       await push();
       G.group = await api(me.server, '/api/group', { auth: me });
     } catch (e) {
@@ -2354,12 +2366,13 @@ M.fmtDuration = min => {
   function formSheet(title, fields, submitLabel, onSubmit) {
     M.sheet(title, `<form class="form">${fields}<p class="g-error" data-err hidden></p><button class="btn primary">${submitLabel}</button></form>`, (root, close) => {
       const form = root.firstElementChild, err = form.querySelector('[data-err]'), btn = form.querySelector('.btn.primary');
+      const label = btn.textContent;
       form.addEventListener('submit', async e => {
         e.preventDefault();
         err.hidden = true; btn.disabled = true;
-        try { await onSubmit(form.elements, close); }
+        try { await onSubmit(form.elements, close, text => { btn.textContent = text; }); }
         catch (ex) { err.textContent = ex.message; err.hidden = false; }
-        btn.disabled = false;
+        btn.disabled = false; btn.textContent = label;
       });
     });
   }
@@ -2381,9 +2394,10 @@ M.fmtDuration = min => {
 
   function createGroup() {
     formSheet('ساخت گروه', field('group', 'نام گروه', 'خانواده') + field('name', 'نام نمایشی شما') +
-      field('server', 'آدرس سرور', me?.server || '', 'dir="ltr" placeholder="https://mizan-xxxx.enzonic.dev"') + privacy, 'ساخت گروه', async (f, close) => {
+      field('server', 'آدرس سرور', me?.server || '', 'dir="ltr" placeholder="https://mizan-xxxx.enzonic.dev"') + privacy, 'ساخت گروه', async (f, close, say) => {
       const server = normServer(f.server.value);
       if (!server) throw new Error('آدرس سرور معتبر نیست.');
+      await wake(server, say);
       const r = await api(server, '/api/groups', { method: 'POST', body: { name: f.group.value, displayName: f.name.value } });
       me = { server, code: r.code, id: r.memberId, token: r.token, groupName: r.groupName, share: {} };
       save(); G.group = null; G.fetched = 0;
@@ -2391,9 +2405,10 @@ M.fmtDuration = min => {
     });
   }
   function joinGroup() {
-    formSheet('ورود با کد دعوت', field('invite', 'کد دعوت', '', 'dir="ltr" placeholder="ABCD2345@mizan-xxxx.enzonic.dev"') + field('name', 'نام نمایشی شما') + privacy, 'ورود به گروه', async (f, close) => {
+    formSheet('ورود با کد دعوت', field('invite', 'کد دعوت', '', 'dir="ltr" placeholder="ABCD2345@mizan-xxxx.enzonic.dev"') + field('name', 'نام نمایشی شما') + privacy, 'ورود به گروه', async (f, close, say) => {
       const inv = parseInvite(f.invite.value);
       if (!inv) throw new Error('کد دعوت درست نیست. شکل درست: ABCD2345@آدرس-سرور');
+      await wake(inv.server, say);
       const r = await api(inv.server, '/api/join', { method: 'POST', body: { code: inv.code, displayName: f.name.value } });
       me = { server: inv.server, code: r.code, id: r.memberId, token: r.token, groupName: r.groupName, share: {} };
       save(); G.group = null; G.fetched = 0;
