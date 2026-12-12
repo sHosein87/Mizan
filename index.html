@@ -201,7 +201,8 @@ details summary{cursor:pointer;font-size:.85rem;min-height:28px}
 .rounds{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;margin-top:12px;font-size:.78rem;color:var(--muted)}
 .rounds button{min-width:44px;min-height:34px;padding:0 8px;border-radius:10px;border:1px solid var(--line);color:var(--muted)}
 .rounds button.on{border-color:var(--cyan);color:var(--text)}
-.t-actions{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:8px;margin-top:14px}
+.t-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.t-actions .span{grid-column:1/-1}
 .overlay.full{background:#000;align-items:stretch}
 .overlay.full .sheet{max-width:none;max-height:none;height:100%;border:0;border-radius:0;background:#000;animation:none}
 .overlay.full .sheet header{border:0;opacity:.55}
@@ -1838,9 +1839,11 @@ M.fmtDuration = min => {
     if (item) return { id: item.id, item };
     return sequences()[0] ? { id: sequences()[0].id, seq: sequences()[0] } : null;
   }
-  const roundOf = item => item.round ?? (item.target >= 100 ? 100 : item.target || 33);
   /** Progress announcement interval (0 = off). */
-  const markOf = item => item.mark ?? (item.target && item.target <= 100 ? 0 : roundOf(item) >= 100 ? 500 : 100);
+  const markOf = item => item.mark ?? (item.target && item.target <= 100 ? 0 : 100);
+  /* A sitting is what was counted since the last "save and reset": today's total minus a saved base. */
+  const baseOf = item => item.session?.date === M.todayKey() ? Math.min(item.session.base, M.value(M.todayKey(), item.id) || 0) : 0;
+  const setBase = (item, base) => { item.session = { date: M.todayKey(), base }; M.saveConfig(); };
 
   function seqProgress(seq) {
     let all = {};
@@ -1913,14 +1916,15 @@ M.fmtDuration = min => {
         foot: `مرحلهٔ ${M.fa(p.step + 1)} از ${M.fa(c.seq.steps.length)} · امروز ${M.fa(p.done)} دور کامل`,
         total: null };
     }
-    const v = M.value(M.todayKey(), c.item.id) || 0;
-    const round = roundOf(c.item);
-    const inRound = round ? (v && v % round === 0 ? round : v % round) : 0;
-    const target = c.item.target;
-    return { title: c.item.name, big: v, ratio: round ? inRound / round : (target ? Math.min(v / target, 1) : 0),
-      sub: round ? `دور ${M.fa(Math.floor(v / round))} · ${M.fa(inRound)} از ${M.fa(round)}` : (c.item.unit || ''),
-      foot: target ? `${v >= target ? 'هدف امروز کامل شد' : `مانده تا هدف: ${M.num(target - v)}`} · ${M.pct(Math.min(v / target, 1))}` : 'بدون هدف روزانه',
-      total: target ? Math.min(v / target, 1) : null };
+    const total = M.value(M.todayKey(), c.item.id) || 0;
+    const n = total - baseOf(c.item);
+    const mark = markOf(c.item), target = c.item.target;
+    const inMark = mark ? (n && n % mark === 0 ? mark : n % mark) : 0;
+    const goal = target ? Math.min(total / target, 1) : null;
+    return { title: c.item.name, big: n, ratio: mark ? inMark / mark : (goal || 0),
+      sub: mark ? `${M.num(inMark)} از ${M.num(mark)}` : (c.item.unit || ''),
+      foot: `جمع امروز: ${M.num(total)}` + (target ? (total >= target ? ' · هدف کامل شد' : ` · مانده تا هدف: ${M.num(target - total)}`) : ''),
+      total: goal };
   }
 
   const R = 90, C = 2 * Math.PI * R;
@@ -1971,25 +1975,23 @@ M.fmtDuration = min => {
       }
       writeSeq(c.seq, p);
     } else {
-      const v = M.value(today, c.item.id);
-      if (dir < 0 && !v) return;
-      const next = Math.max(0, (v || 0) + dir);
+      const total = M.value(today, c.item.id) || 0;
+      const base = baseOf(c.item);
+      if (c.item.session?.date === today && c.item.session.base > base) setBase(c.item, base);
+      if (dir < 0 && total <= base) return;
+      const next = total + dir, n = next - base;
       M.setValue(today, c.item.id, next);
-      const round = roundOf(c.item), mark = markOf(c.item), target = c.item.target;
+      const mark = markOf(c.item), target = c.item.target;
       if (dir > 0) {
-        // the most important event wins: goal, then progress mark, then end of round, then early warning
-        if (target && next >= target && next - dir < target) { level = GOAL; M.toast('هدف امروز کامل شد.'); }
-        // at a shared boundary the rarer signal wins; equal intervals sound as end of round
-        else if (mark && next % mark === 0 && (!round || next % round !== 0 || mark > round)) level = MARK;
-        else if (round && next % round === 0) level = END;
-        else if (prefs().soon && (nearly(next, round) || nearly(next, mark) || (target > 2 && target - next > 0 && target - next <= 2))) level = SOON;
+        if (target && next >= target && total < target) { level = GOAL; M.toast('هدف امروز کامل شد.'); }
+        else if (mark && n % mark === 0) {
+          level = MARK;
+          M.toast(`${M.num(n)} تا · جمع امروز ${M.num(next)}`);
+        } else if (prefs().soon && (nearly(n, mark) || (target > 2 && target - next > 0 && target - next <= 2))) level = SOON;
       }
     }
-    if (dir > 0) {
-      const mark = c.item && markOf(c.item), v = c.item && M.value(today, c.item.id);
-      if (mark && v % mark === 0 && level !== GOAL) M.toast(`تا اینجا ${M.num(v)}${c.item.target > v ? ` · ${M.num(c.item.target - v)} مانده` : ''}`);
-      feedback(level);
-    } else {
+    if (dir > 0) feedback(level);
+    else {
       feedback(UNDO);
       M.toast('یکی کم شد');
     }
@@ -2007,21 +2009,19 @@ M.fmtDuration = min => {
       return;
     }
     const m = model(c);
-    const round = c.item ? roundOf(c.item) : null;
     root.innerHTML = `<div class="tasbih">${head}
       <div class="chips" role="tablist">${chips.map(([id, name]) => `<button role="tab" data-t="pick" data-id="${id}" class="${id === c.id ? 'on' : ''}" aria-selected="${id === c.id}">${E(name)}</button>`).join('')}</div>
       ${dial(m)}
       <p class="t-foot">${E(m.foot)}</p>
       ${m.total != null ? `<div class="t-bar"><i style="width:${m.total * 100}%"></i></div>` : ''}
-      ${c.item ? `<div class="rounds"><span>هر دور</span>${[...new Set([14, 33, 100, 1000, round || 0, 0])].sort((a, b) => (a || 1e9) - (b || 1e9)).map(n =>
-        `<button data-t="round" data-n="${n}" class="${n === round ? 'on' : ''}">${n ? M.fa(n) : 'بدون دور'}</button>`).join('')}</div>
-      <div class="rounds"><span>اعلام پیشرفت هر</span>${[...new Set([100, 500, 1000, markOf(c.item) || 100])].sort((a, b) => a - b).map(n =>
+      ${c.item ? `<div class="rounds"><span>اعلام پیشرفت هر</span>${[...new Set([33, 100, 500, 1000, markOf(c.item) || 100])].sort((a, b) => a - b).map(n =>
         `<button data-t="mark" data-n="${n}" class="${n === markOf(c.item) ? 'on' : ''}">${M.fa(n)}</button>`).join('')}
         <button data-t="mark-custom">دلخواه</button><button data-t="mark" data-n="0" class="${markOf(c.item) ? '' : 'on'}">خاموش</button></div>` : ''}
       <div class="t-actions">
         <button class="btn" data-t="undo">${M.icon('minus')} یکی کم</button>
-        <button class="btn primary" data-t="focus">حالت تمرکز</button>
-        <button class="btn" data-t="${c.seq ? 'restart' : 'manual'}">${c.seq ? 'از اول' : 'ثبت دستی'}</button></div></div>`;
+        <button class="btn" data-t="${c.seq ? 'restart' : 'reset'}">${c.seq ? 'از اول' : 'صفر کردن'}</button>
+        <button class="btn primary${c.seq ? ' span' : ''}" data-t="focus">حالت تمرکز</button>
+        ${c.seq ? '' : '<button class="btn" data-t="manual">ثبت دستی</button>'}</div></div>`;
     M.$('.chips .on', root)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     keepAwake();
   };
@@ -2069,7 +2069,7 @@ M.fmtDuration = min => {
     const p = prefs();
     const toggle = (k, label) => `<label class="check"><input type="checkbox" data-p="${k}" ${p[k] ? 'checked' : ''}> ${label}</label>`;
     M.sheet('تنظیمات ذکرشمار', `${toggle('vibrate', 'لرزش با هر ذکر')}${toggle('sound', 'صدای کوتاه')}${toggle('soon', 'هشدار دو ذکر مانده به پایان')}
-      <div class="rounds"><span>شنیدن:</span>${['عادی', 'نزدیک پایان', 'پایان دور', 'اعلام پیشرفت', 'هدف', 'یکی کم'].map((n, i) => `<button type="button" data-play="${i}">${n}</button>`).join('')}</div>${toggle('awake', 'صفحه هنگام ذکر خاموش نشود')}
+      <div class="rounds"><span>شنیدن:</span>${['عادی', 'نزدیک پایان', 'پایان مرحله', 'اعلام پیشرفت', 'هدف', 'یکی کم'].map((n, i) => `<button type="button" data-play="${i}">${n}</button>`).join('')}</div>${toggle('awake', 'صفحه هنگام ذکر خاموش نشود')}
       <h3 class="sub">دنباله‌ها</h3>${sequences().map(s => `<button class="btn wide" data-seq="${s.id}">${M.icon('edit')} ${E(s.name)}</button>`).join('')}
       <button class="btn ghost wide" data-seq="">${M.icon('plus')} دنبالهٔ جدید</button>
       <p class="hint">برای ذکر جدیدِ ساده، در «مدیریت» یک فعالیت از نوع «شمارنده» بسازید.</p>`, (root, close) => {
@@ -2085,6 +2085,27 @@ M.fmtDuration = min => {
     });
   }
 
+  async function restart(seq) {
+    if (!await M.confirm('از اول', 'شمارش این دور از ابتدا شروع شود. مطمئنید؟', 'بله، از اول')) return;
+    writeSeq(seq, { ...readSeq(seq), step: 0, n: 0 });
+    paint();
+  }
+
+  async function reset(item) {
+    const today = M.todayKey();
+    const total = M.value(today, item.id) || 0, base = baseOf(item), n = total - base;
+    if (!n) return M.toast('شمارش این نوبت صفر است.');
+    const choice = await M.choose('صفر کردن', `در این نوبت ${M.num(n)} تا گفته‌اید. با این مقدار چه کنم؟`, [
+      { label: 'ذخیره و صفر (در کارنامه بماند)', value: 'save', cls: 'primary' },
+      { label: 'دور انداختن', value: 'drop', cls: 'danger' }]);
+    if (choice === 'save') setBase(item, total);
+    else if (choice === 'drop') {
+      if (!await M.confirm('مطمئنید؟', `${M.num(n)} تای این نوبت از کارنامهٔ امروز کم می‌شود.`, 'بله، دور انداخته شود')) return;
+      M.setValue(today, item.id, base || undefined);
+    } else return;
+    M.render();
+  }
+
   M.openTasbih = id => { setPref('selected', id); M.go('tasbih'); };
 
   M.tasbihEvents = {
@@ -2095,7 +2116,6 @@ M.fmtDuration = min => {
       if (act === 'tap') count(1);
       else if (act === 'undo') count(-1);
       else if (act === 'pick') { setPref('selected', b.dataset.id); M.render(); }
-      else if (act === 'round') { current().item.round = Number(b.dataset.n); M.saveConfig(); M.render(); }
       else if (act === 'mark') { current().item.mark = Number(b.dataset.n); M.saveConfig(); M.render(); }
       else if (act === 'mark-custom') {
         const { item } = current();
@@ -2107,15 +2127,14 @@ M.fmtDuration = min => {
       }
       else if (act === 'focus') openFocus();
       else if (act === 'settings') openSettings();
-      else if (act === 'restart') {
-        const { seq } = current();
-        writeSeq(seq, { ...readSeq(seq), step: 0, n: 0 });
-        paint();
-      } else if (act === 'manual') {
+      else if (act === 'restart') restart(current().seq);
+      else if (act === 'reset') reset(current().item);
+      else if (act === 'manual') {
         const { item } = current(), today = M.todayKey();
         M.prompt(`جمع امروزِ ${item.name}`, String(M.value(today, item.id) ?? ''), text => {
           const n = M.parseNum(text);
           if (n == null) return M.toast('عدد معتبر بنویسید.');
+          if (n < baseOf(item)) setBase(item, n);
           M.setValue(today, item.id, n);
           M.render();
         });
