@@ -2179,8 +2179,11 @@ M.fmtDuration = min => {
   async function api(server, path, { method = 'GET', body, auth } = {}) {
     const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 45000); // a sleeping server needs a moment
     try {
-      const res = await fetch(server + path, { method, signal: ctl.signal, body: body ? JSON.stringify(body) : undefined,
-        headers: { 'content-type': 'application/json', ...(auth ? { 'x-member': auth.id, 'x-token': auth.token } : {}) } });
+      // No custom headers and a text/plain body: browsers send this without a CORS preflight request.
+      const plain = path === '/api/health';
+      const res = await fetch(server + path + (plain ? '' : '?_m=' + method), plain ? { signal: ctl.signal } : {
+        method: 'POST', signal: ctl.signal, headers: { 'content-type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify({ ...(body || {}), auth: auth ? { id: auth.id, token: auth.token } : undefined }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw Object.assign(new Error(json.error || 'خطای سرور'), { status: res.status });
       return json;
